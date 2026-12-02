@@ -1,7 +1,7 @@
 apiVersion: v2
 name: seafile
 type: application
-version: 0.4.1
+version: 0.4.2
 appVersion: "14.0.11"
 icon: https://www.seafile.com/media/img/seafile-logo.png
 home: https://github.com/gera-corp-org/helm-seafile
@@ -19,6 +19,12 @@ maintainers:
 kubeVersion: ">=1.19.0-0"
 annotations:
   artifacthub.io/changes: |
+    - kind: fixed
+      description: "The built-in MariaDB no longer restarts under load: its exec probes kept the Kubernetes default one-second timeout, which a healthcheck on NFS-backed storage misses often enough (Liveness probe failed: command timed out after 1s) that the kubelet killed a healthy server and dropped every connection. Timings are now configurable via database.livenessProbe.* and database.readinessProbe.*, defaulting to 10s with 5 liveness failures tolerated"
+    - kind: fixed
+      description: "The built-in MariaDB now gets memory requests (256Mi) and a 1Gi limit by default instead of none — previously it was the first container to be picked apart whenever a node ran short"
+    - kind: added
+      description: "A MariaDB restart is not harmless for WebDAV: seafdav resolves a login by email first and falls back to profile_profile.login_id through its own seahub_db session, which is created once at worker start and never retried. A pod that boots while the database is still starting then returns 401 for every password while the web UI logs the same user in. Documented in README under WebDAV, with the restart that fixes it"
     - kind: changed
       description: "Seafile 14.0.11. Upstream published no changelog entry, forum post or release for it — 14.0.10 was skipped the same way 13.0.26 and 13.0.27 were — so this bump rests on the image alone and not on any statement about what it contains"
     - kind: changed

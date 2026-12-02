@@ -77,7 +77,31 @@ database:
   # directory.
   podSecurityContext: {}
   securityContext: {}
-  resources: {}
+  # The probe command is the image's own healthcheck.sh. Its default timeout
+  # is one second, which an exec probe on network-backed storage (NFS CSI,
+  # Longhorn) misses often enough that the kubelet kills a perfectly healthy
+  # server: the pod then restarts, MariaDB drops every connection, and a
+  # WebDAV session that initialised in the meantime is left broken for the
+  # life of the pod. Give the probe room instead of restarting.
+  livenessProbe:
+    initialDelaySeconds: 30
+    periodSeconds: 20
+    timeoutSeconds: 10
+    failureThreshold: 5
+  readinessProbe:
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 10
+    failureThreshold: 3
+  # No limits were ever set, so MariaDB was both unevictable and the first
+  # suspect whenever the node ran short. These fit a small instance; raise
+  # them for a busy server.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
 
 cache:
   # Passed through to CACHE_PROVIDER. Only redis is built in; external

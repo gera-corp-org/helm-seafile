@@ -167,3 +167,56 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
           value: false
+
+  # A one-second probe timeout (the k8s default) on network-backed storage
+  # fails often enough that the kubelet kills a healthy server. Every such
+  # restart drops connections under a running Seafile, and seafdav's
+  # seahub_db session is never re-initialised afterwards.
+  - it: MariaDB probes tolerate a slow answer instead of killing the server
+    template: mariadb/statefulset.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.timeoutSeconds
+          value: 10
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.failureThreshold
+          value: 5
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.timeoutSeconds
+          value: 10
+
+  - it: MariaDB probe timings come from values
+    template: mariadb/statefulset.yaml
+    set:
+      database.livenessProbe.timeoutSeconds: 30
+      database.livenessProbe.failureThreshold: 2
+      database.readinessProbe.periodSeconds: 15
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.timeoutSeconds
+          value: 30
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.failureThreshold
+          value: 2
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.periodSeconds
+          value: 15
+
+  - it: MariaDB gets memory requests and a limit by default
+    template: mariadb/statefulset.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.memory
+          value: 256Mi
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 1Gi
+
+  - it: MariaDB resources are overridable
+    template: mariadb/statefulset.yaml
+    set:
+      database.resources.limits.memory: 4Gi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 4Gi
