@@ -171,7 +171,9 @@ Secret entirely.
 | `database.names.*` | Names of the `ccnet`/`seafile`/`seahub` databases | `ccnet_db`/`seafile_db`/`seahub_db` |
 | `database.image.*` | Built-in MariaDB image | `docker.io/mariadb:11.4` |
 | `database.persistence.*` | Built-in MariaDB PVC (`enabled`, `size`, `storageClass`, `existingClaim`, `subPath`) | `enabled: true`, `size: 8Gi` |
-| `database.resources` | Requests/limits for the MariaDB container | `{}` |
+| `database.resources` | Requests/limits for the MariaDB container | `requests: 100m/256Mi`, `limits: 1Gi` |
+| `database.livenessProbe.*` | MariaDB liveness timings (`initialDelaySeconds`, `periodSeconds`, `timeoutSeconds`, `failureThreshold`) | `30`/`20`/`10`/`5` |
+| `database.readinessProbe.*` | MariaDB readiness timings, same keys | `10`/`10`/`10`/`3` |
 | `cache.provider` | `redis` (built-in) or `memcached` (external only) | `redis` |
 | `cache.enabled` | Deploy the built-in Redis | `true` |
 | `cache.host` | External cache host (required when `enabled=false`) | `""` |
@@ -345,6 +347,29 @@ an upgrade that leaves `seafile.webdav.enabled` false keeps the old edit
 in place and still comes up with WebDAV off, without an error. Set
 `seafile.webdav.enabled=true` before upgrading. The `enabled` and
 `workers` lines left in `seafdav.conf` are harmless and can be removed.
+
+**When WebDAV rejects a password that the web UI accepts.** Seafile 14
+keeps two identities per account: `ccnet_db.EmailUser.email` (often a
+synthetic `<uuid>@auth.local`) and `profile_profile.login_id`, which is
+what you type at the login form. `seafdav` resolves a login by email
+first and falls back to `login_id` through its own SQLAlchemy session to
+`seahub_db`. That session is created once, when the seafdav worker
+starts, and never retried:
+
+```
+[WARNING] wsgidav.dc.seahub_db:27 Failed to init seahub db:
+  (2003, "Can't connect to MySQL server ... Connection refused")
+```
+
+If the pod comes up while MariaDB is still starting (a crash loop, a slow
+NFS-backed data directory), every later request logs `Session is None`,
+returns `401`, and no password will work — while the web UI logs the same
+user in fine. Confirm with `kubectl logs`/the `seafdav.log` and fix by
+restarting the Seafile pod once the database is ready
+(`kubectl rollout restart statefulset/<release>-seafile`). Keeping the
+MariaDB probes patient (`database.livenessProbe.timeoutSeconds`, see
+below) is what stops the database from restarting underneath a booting
+Seafile in the first place.
 
 ## Traefik
 
