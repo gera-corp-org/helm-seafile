@@ -1,8 +1,8 @@
 apiVersion: v2
 name: seafile
 type: application
-version: 0.4.2
-appVersion: "14.0.11"
+version: 0.4.3
+appVersion: "14.0.12"
 icon: https://www.seafile.com/media/img/seafile-logo.png
 home: https://github.com/gera-corp-org/helm-seafile
 description: Seafile Server, Reliable and Performant File Sync and Share Solution on Kubernetes
@@ -19,6 +19,10 @@ maintainers:
 kubeVersion: ">=1.19.0-0"
 annotations:
   artifacthub.io/changes: |
+    - kind: changed
+      description: "Seafile 14.0.12 — fixes, UI work and updated Python dependencies; upstream lists no operator action for it"
+    - kind: changed
+      description: "The 14.0.11 upgrade notice to create md_server_snapshots in seafile_db does not apply: that table belongs to the separate metadata server, which this chart does not deploy and which stays off unless ENABLE_METADATA_MANAGEMENT is set"
     - kind: fixed
       description: "The built-in MariaDB no longer restarts under load: its exec probes kept the Kubernetes default one-second timeout, which a healthcheck on NFS-backed storage misses often enough (Liveness probe failed: command timed out after 1s) that the kubelet killed a healthy server and dropped every connection. Timings are now configurable via database.livenessProbe.* and database.readinessProbe.*, defaulting to 10s with 5 liveness failures tolerated"
     - kind: fixed
@@ -67,7 +71,7 @@ annotations:
       description: "Passwords moved into a Secret and are wired in via secretKeyRef; they no longer appear in plain text in the pod spec"
   artifacthub.io/images: |
     - name: seafile
-      image: docker.io/seafileltd/seafile-mc:14.0.11
+      image: docker.io/seafileltd/seafile-mc:14.0.12
     - name: mariadb
       image: docker.io/mariadb:11.4
     - name: redis
